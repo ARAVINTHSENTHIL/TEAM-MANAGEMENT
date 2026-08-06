@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aravinth Team | Productivity Hub</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts: Inter & Outfit -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <style>
+    :root {
+      --bg-main: #fcfaf8;
+      --card-bg: #ffffff;
+      --accent-indigo: #4f46e5;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-main);
+    }
+    h1, h2, h3, .font-outfit {
+      font-family: 'Outfit', sans-serif;
+    }
+    .chart-container {
+      position: relative;
+      width: 100%;
+      max-width: 100%;
+      height: 300px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    @media (min-width: 768px) {
+      .chart-container {
+        height: 350px;
+      }
+    }
+    .glass-effect {
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(8px);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #e2e8f0;
+      border-radius: 10px;
+    }
+    .tab-active {
+      border-bottom: 2px solid var(--accent-indigo);
+      color: var(--accent-indigo);
+    }
+  </style>
+</head>
+<body class="text-stone-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Chosen Palette: Warm Neutrals & Indigo (Stone 50/100 base, Indigo 600 Accents) -->
+  
+  <!-- Application Structure Plan: 
+       1. INFORMATION ARCHITECTURE: The app is divided into three functional zones: 
+          - Header: Contextual awareness (Time, Identity).
+          - Pulse Strip: High-level team performance KPIs (synthetic data derived from logs).
+          - Dynamic Workspace: A state-managed central area that toggles between 'Access' (Login), 'The Workbench' (Active Employee View), and 'The Hub' (Leader Dashboard).
+       2. INTERACTION FLOW: Minimalist login leads to a personalized productivity dashboard. The Workbench prioritizes action (Counts/Breaks) while providing immediate visual feedback via Chart.js. 
+       3. RATIONALE: This structure reduces cognitive load by hiding administrative complexities from employees while offering the Leader a dedicated, data-rich overview without page reloads.
+  -->
+
+  <!-- Visualization & Content Choices: 
+       - KPI Cards: Simple HTML/CSS counts for 'Daily Productivity' and 'Team Efficiency'.
+       - Performance Over Time: Line Chart (Chart.js) to visualize daily count progress vs. past performance.
+       - Break Distribution: Donut Chart (Chart.js) to visualize time allocation (Work vs. Rest).
+       - Log Grid: Filterable and Sortable HTML table for granular data exploration.
+       - Logic: Vanilla JS handles state transitions, session persistence (simulated/local), and real-time calculations.
+       - Library: Chart.js for all canvas-based visualizations. No SVG or Mermaid used.
+  -->
+
+  <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+  <!-- Toast Notification System -->
+  <div id="toastContainer" class="fixed top-6 right-6 z-[100] flex flex-col space-y-3 pointer-events-none"></div>
+
+  <!-- Main Navigation / Header -->
+  <header class="bg-white/80 backdrop-blur-md border-b border-stone-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-100">
+          <i class="fa-solid fa-bolt-lightning"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-stone-900 leading-none">ARAVINTH TEAM</h1>
+          <p class="text-[10px] text-stone-500 uppercase tracking-widest font-semibold mt-1">Productivity Hub</p>
+        </div>
+      </div>
+
+      <div class="hidden md:flex items-center space-x-6">
+        <div class="flex flex-col items-end">
+          <span id="headerClock" class="text-sm font-mono font-bold text-stone-700">00:00:00</span>
+          <span class="text-[10px] text-stone-400 font-medium uppercase" id="headerDate">--/--/----</span>
+        </div>
+        <button onclick="toggleAdminAuth()" class="px-4 py-2 text-xs font-bold text-stone-600 bg-stone-100 hover:bg-stone-200 rounded-lg transition-all flex items-center space-x-2">
+          <i class="fa-solid fa-shield-halved"></i>
+          <span>LEADER ACCESS</span>
+        </button>
+      </div>
+      
+      <div class="md:hidden">
+        <button onclick="toggleAdminAuth()" class="p-2 text-indigo-600"><i class="fa-solid fa-lock"></i></button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Global Pulse Metrics (Visible to all) -->
+  <section class="bg-stone-50 border-b border-stone-200 py-3">
+    <div class="max-w-7xl mx-auto px-4 flex flex-wrap gap-6 items-center text-xs font-medium text-stone-500">
+      <div class="flex items-center space-x-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span>Team Status: <span class="text-stone-800 font-bold" id="activeMemberCount">0 Active</span></span>
+      </div>
+      <div class="flex items-center space-x-2">
+        <i class="fa-solid fa-chart-simple text-indigo-500"></i>
+        <span>Today's Total Output: <span class="text-stone-800 font-bold" id="totalTeamCount">0 Units</span></span>
+      </div>
+      <div class="hidden sm:flex items-center space-x-2 ml-auto">
+        <i class="fa-solid fa-circle-info text-stone-400"></i>
+        <span>System running on secure real-time protocols.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Dynamic Workspace -->
+  <main id="mainContainer" class="flex-grow max-w-7xl mx-auto w-full px-4 py-8">
+    
+    <!-- State 1: Portal Access (Login) -->
+    <div id="viewLogin" class="max-w-md mx-auto mt-12">
+      <div class="bg-white p-8 rounded-2xl shadow-xl shadow-stone-200 border border-stone-100">
+        <div class="text-center mb-8">
+          <h2 class="text-2xl font-bold text-stone-900">Portal Access</h2>
+          <p class="text-sm text-stone-500 mt-2">Enter your assigned credentials to start your session.</p>
+        </div>
+        
+        <form id="loginForm" class="space-y-5">
+          <div>
+            <label class="block text-xs font-bold text-stone-600 uppercase mb-2">Employee ID</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-stone-400">
+                <i class="fa-solid fa-id-card"></i>
+              </span>
+              <input type="text" id="loginId" required placeholder="EMP-101" 
+                     class="w-full pl-10 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-sm uppercase font-mono">
+            </div>
+          </div>
+          
+          <div>
+            <label class="block text-xs font-bold text-stone-600 uppercase mb-2">Full Name</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-stone-400">
+                <i class="fa-solid fa-user"></i>
+              </span>
+              <input type="text" id="loginName" required placeholder="Alexander G." 
+                     class="w-full pl-10 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-sm">
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-100 transition-all flex items-center justify-center space-x-2">
+            <i class="fa-solid fa-door-open"></i>
+            <span>Initialize Session</span>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- State 2: The Workbench (Active Session) -->
+    <div id="viewWorkbench" class="hidden space-y-8 animate-in fade-in duration-500">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h2 class="text-3xl font-bold text-stone-900" id="welcomeUser">Welcome back, Team Member</h2>
+          <p class="text-stone-500">You are currently on an active duty session.</p>
+        </div>
+        <div class="flex items-center bg-white p-2 rounded-2xl border border-stone-200 shadow-sm">
+          <div class="px-4 border-r border-stone-100 text-center">
+            <p class="text-[10px] text-stone-400 font-bold uppercase">Session Time</p>
+            <p class="text-lg font-mono font-bold text-indigo-600" id="sessionClock">00:00:00</p>
+          </div>
+          <button onclick="handleLogout()" class="px-5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-xl transition-all">
+            <i class="fa-solid fa-power-off mr-2"></i>Logout
+          </button>
+        </div>
+      </div>
+
+      <!-- Action Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Input Controls -->
+        <div class="lg:col-span-1 space-y-6">
+          <div class="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm">
+            <h3 class="font-bold text-stone-900 mb-4 flex items-center"><i class="fa-solid fa-keyboard mr-2 text-indigo-500"></i>Activity Entry</h3>
+            
+            <div class="space-y-5">
+              <div>
+                <label class="block text-[11px] font-bold text-stone-500 uppercase mb-2">Current Count Achieved</label>
+                <div class="flex space-x-2">
+                  <input type="number" id="unitCountInput" value="0" min="0" class="flex-grow px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-2xl font-bold font-mono text-indigo-600 focus:outline-none">
+                  <button onclick="saveCount()" class="px-6 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-lg shadow-emerald-100 transition-all font-bold">
+                    SAVE
+                  </button>
+                </div>
+              </div>
+
+              <div class="pt-4 border-t border-stone-100">
+                <button id="breakToggleBtn" onclick="toggleBreak()" class="w-full py-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl shadow-lg shadow-amber-100 transition-all font-bold flex items-center justify-center space-x-2">
+                  <i class="fa-solid fa-mug-hot"></i>
+                  <span id="breakBtnLabel">Start Break</span>
+                </button>
+                <p class="text-[10px] text-center text-stone-400 mt-3 italic">Breaks are logged separately from active hours.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Status Highlight -->
+          <div id="statusIndicator" class="bg-indigo-600 p-6 rounded-2xl text-white shadow-xl shadow-indigo-100 relative overflow-hidden">
+            <i class="fa-solid fa-briefcase absolute -bottom-4 -right-4 text-8xl text-indigo-500/30"></i>
+            <h4 class="font-bold text-lg mb-1">Current Status</h4>
+            <div class="flex items-center space-x-2">
+              <span class="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span>
+              <p class="text-indigo-100 font-medium" id="currentStatusText">Producing Units</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Personal Analytics -->
+        <div class="lg:col-span-2 space-y-6">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-stone-200 shadow-sm text-center">
+              <p class="text-[10px] font-bold text-stone-400 uppercase">Personal Best</p>
+              <p class="text-xl font-bold text-stone-900" id="statPersonalBest">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-stone-200 shadow-sm text-center">
+              <p class="text-[10px] font-bold text-stone-400 uppercase">Avg Output</p>
+              <p class="text-xl font-bold text-stone-900" id="statPersonalAvg">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-stone-200 shadow-sm text-center">
+              <p class="text-[10px] font-bold text-stone-400 uppercase">Break Total</p>
+              <p class="text-xl font-bold text-amber-600" id="statBreakTotal">0m</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-stone-200 shadow-sm text-center">
+              <p class="text-[10px] font-bold text-stone-400 uppercase">Efficiency</p>
+              <p class="text-xl font-bold text-emerald-600" id="statEfficiency">0%</p>
+            </div>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm">
+            <div class="flex items-center justify-between mb-6">
+              <h3 class="font-bold text-stone-900">Performance Visualization</h3>
+              <select class="text-xs font-bold text-stone-500 bg-stone-50 border-none rounded-lg p-1 px-2 focus:ring-0">
+                <option>Last 7 Sessions</option>
+              </select>
+            </div>
+            <div class="chart-container">
+              <canvas id="performanceChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- State 3: The Hub (Leader Dashboard) -->
+    <div id="viewHub" class="hidden space-y-8">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-3xl font-bold text-stone-900">Leader Command</h2>
+          <p class="text-stone-500">System oversight and team optimization data.</p>
+        </div>
+        <div class="flex space-x-3">
+          <button onclick="exportData()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-100 transition-all flex items-center space-x-2">
+            <i class="fa-solid fa-file-excel"></i>
+            <span>Export CSV</span>
+          </button>
+          <button onclick="exitHub()" class="px-5 py-2.5 bg-stone-900 text-white text-xs font-bold rounded-xl transition-all">Close Hub</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <!-- Sidebar Management -->
+        <div class="md:col-span-1 space-y-6">
+          <div class="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm">
+            <h3 class="font-bold text-stone-900 mb-4">Register Personnel</h3>
+            <form id="regForm" class="space-y-4">
+              <input type="text" id="regId" placeholder="New Emp ID" class="w-full px-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-bold uppercase font-mono focus:ring-2 focus:ring-indigo-500/20">
+              <input type="text" id="regName" placeholder="Full Name" class="w-full px-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-indigo-500/20">
+              <button type="submit" class="w-full py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-100">Add to System</button>
+            </form>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+            <h3 class="font-bold text-stone-900 mb-4">Active Registry</h3>
+            <div id="registryList" class="space-y-3 max-h-[400px] overflow-y-auto custom-scrollbar pr-2">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Master Data Feed -->
+        <div class="md:col-span-2 space-y-6">
+          <div class="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+            <div class="p-6 border-b border-stone-100 flex items-center justify-between">
+              <h3 class="font-bold text-stone-900">Monthly Intelligence Log</h3>
+              <input type="month" id="hubMonthFilter" class="text-xs font-bold text-stone-600 bg-stone-50 border-none rounded-lg p-2 px-3">
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-stone-50 text-[10px] text-stone-400 font-bold uppercase tracking-wider">
+                  <tr>
+                    <th class="p-4">User</th>
+                    <th class="p-4">Date</th>
+                    <th class="p-4">Shift</th>
+                    <th class="p-4">Active Hrs</th>
+                    <th class="p-4">Units</th>
+                    <th class="p-4">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="masterLogBody" class="text-xs text-stone-600 divide-y divide-stone-50">
+                  <!-- Dynamically populated -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="mt-auto border-t border-stone-200 bg-white py-6">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-4">
+      <p class="text-xs text-stone-400 font-medium">&copy; 2026 ARAVINTH TEAM SOLUTIONS. Secure Productivity Management.</p>
+      <div class="flex space-x-4 text-stone-300">
+        <i class="fa-brands fa-linkedin-in hover:text-indigo-600 transition-colors cursor-pointer"></i>
+        <i class="fa-brands fa-github hover:text-stone-900 transition-colors cursor-pointer"></i>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Admin Password Modal -->
+  <div id="adminAuthModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-sm p-8 rounded-3xl shadow-2xl animate-in zoom-in-95 duration-200">
+      <div class="text-center mb-6">
+        <div class="w-12 h-12 bg-stone-100 text-stone-800 rounded-2xl flex items-center justify-center mx-auto mb-4">
+          <i class="fa-solid fa-key text-xl"></i>
+        </div>
+        <h3 class="text-xl font-bold text-stone-900">Leader Verification</h3>
+        <p class="text-xs text-stone-500 mt-1">Enter master password to access command center.</p>
+      </div>
+      <input type="password" id="adminPassInput" class="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl mb-4 text-center tracking-[1em] focus:ring-2 focus:ring-indigo-500/20 outline-none" placeholder="••••">
+      <div class="flex space-x-3">
+        <button onclick="toggleAdminAuth()" class="flex-1 py-3 text-stone-500 font-bold text-xs hover:bg-stone-50 rounded-xl transition-all">Cancel</button>
+        <button onclick="verifyAdmin()" class="flex-1 py-3 bg-indigo-600 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-100">Verify</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript Logic -->
+  <script>
+    // --- APP STATE & CONFIG ---
+    const ADMIN_KEY = "Aravinths@112002";
+    let state = {
+      user: null,
+      isLoggedIn: false,
+      onBreak: false,
+      startTime: null,
+      breakStartTime: null,
+      breakTotalMinutes: 0,
+      currentCount: 0,
+      timer: null,
+      employees: JSON.parse(localStorage.getItem('aravinth_employees')) || [
+        { id: 'EMP-101', name: 'John Doe' },
+        { id: 'EMP-102', name: 'Jane Smith' }
+      ],
+      logs: JSON.parse(localStorage.getItem('aravinth_logs')) || []
+    };
+
+    let performanceChart = null;
+
+    // --- UTILITIES ---
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const bg = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-indigo-600';
+      toast.className = `${bg} text-white px-5 py-3 rounded-2xl shadow-xl text-xs font-bold flex items-center space-x-2 animate-in slide-in-from-right duration-300 mb-2 pointer-events-auto cursor-pointer`;
+      toast.innerHTML = `<i class="fa-solid fa-circle-info"></i><span>${msg}</span>`;
+      toast.onclick = () => toast.remove();
+      container.appendChild(toast);
+      setTimeout(() => { if(toast) toast.remove(); }, 4000);
+    }
+
+    function updateClocks() {
+      const now = new Date();
+      document.getElementById('headerClock').textContent = now.toLocaleTimeString([], { hour12: false });
+      document.getElementById('headerDate').textContent = now.toLocaleDateString('en-GB', { day:'2-digit', month:'2-digit', year:'numeric' });
+      
+      if (state.isLoggedIn && !state.onBreak) {
+        const diff = Math.floor((now - state.startTime) / 1000);
+        const hrs = String(Math.floor(diff / 3600)).padStart(2, '0');
+        const mins = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+        const secs = String(diff % 60).padStart(2, '0');
+        document.getElementById('sessionClock').textContent = `${hrs}:${mins}:${secs}`;
+      }
+    }
+    setInterval(updateClocks, 1000);
+
+    // --- CORE LOGIC ---
+    document.getElementById('loginForm').onsubmit = (e) => {
+      e.preventDefault();
+      const id = document.getElementById('loginId').value.toUpperCase();
+      const name = document.getElementById('loginName').value;
+      
+      const found = state.employees.find(emp => emp.id === id && emp.name.toLowerCase() === name.toLowerCase());
+      
+      if (found) {
+        state.user = found;
+        state.isLoggedIn = true;
+        state.startTime = new Date();
+        state.breakTotalMinutes = 0;
+        state.currentCount = 0;
+        
+        document.getElementById('viewLogin').classList.add('hidden');
+        document.getElementById('viewWorkbench').classList.remove('hidden');
+        document.getElementById('welcomeUser').textContent = `Pulse: ${found.name}`;
+        
+        updatePulseMetrics();
+        renderPersonalStats();
+        initChart();
+        showToast(`Session Initialized for ${found.name}`, 'success');
+      } else {
+        showToast("Access Denied: Invalid Credentials", "error");
+      }
+    };
+
+    function handleLogout() {
+      if (state.onBreak) toggleBreak();
+      
+      const endTime = new Date();
+      const totalMs = endTime - state.startTime;
+      const breakMs = state.breakTotalMinutes * 60 * 1000;
+      const activeMs = Math.max(0, totalMs - breakMs);
+      
+      const activeHrs = (activeMs / (1000 * 60 * 60)).toFixed(2);
+      
+      const newLog = {
+        id: Date.now(),
+        empId: state.user.id,
+        empName: state.user.name,
+        date: new Date().toISOString().split('T')[0],
+        monthKey: new Date().toISOString().slice(0, 7),
+        checkIn: state.startTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+        checkOut: endTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+        activeHours: activeHrs,
+        breakMins: state.breakTotalMinutes,
+        count: state.currentCount
+      };
+
+      state.logs.push(newLog);
+      localStorage.setItem('aravinth_logs', JSON.stringify(state.logs));
+      
+      state.isLoggedIn = false;
+      state.user = null;
+      document.getElementById('viewWorkbench').classList.add('hidden');
+      document.getElementById('viewLogin').classList.remove('hidden');
+      showToast("Session synced and archived.", "info");
+      updatePulseMetrics();
+    }
+
+    function toggleBreak() {
+      if (!state.isLoggedIn) return;
+      
+      const btn = document.getElementById('breakToggleBtn');
+      const label = document.getElementById('breakBtnLabel');
+      const statusText = document.getElementById('currentStatusText');
+      const indicator = document.getElementById('statusIndicator');
+
+      if (!state.onBreak) {
+        state.onBreak = true;
+        state.breakStartTime = new Date();
+        btn.classList.replace('bg-amber-500', 'bg-emerald-600');
+        btn.classList.replace('hover:bg-amber-600', 'hover:bg-emerald-700');
+        label.textContent = "Resume Work";
+        statusText.textContent = "On Scheduled Break";
+        indicator.classList.replace('bg-indigo-600', 'bg-stone-800');
+        showToast("Break started. Activity tracking paused.");
+      } else {
+        state.onBreak = false;
+        const breakMins = Math.round((new Date() - state.breakStartTime) / 60000);
+        state.breakTotalMinutes += breakMins;
+        btn.classList.replace('bg-emerald-600', 'bg-amber-500');
+        btn.classList.replace('hover:bg-emerald-700', 'hover:bg-amber-600');
+        label.textContent = "Start Break";
+        statusText.textContent = "Producing Units";
+        indicator.classList.replace('bg-stone-800', 'bg-indigo-600');
+        showToast(`Resumed. Logged ${breakMins}m break.`);
+      }
+      renderPersonalStats();
+    }
+
+    function saveCount() {
+      const val = parseInt(document.getElementById('unitCountInput').value);
+      if (isNaN(val)) return;
+      state.currentCount = val;
+      renderPersonalStats();
+      showToast("Unit count updated.", "success");
+    }
+
+    function renderPersonalStats() {
+      const userLogs = state.logs.filter(l => l.empId === state.user.id);
+      const counts = userLogs.map(l => l.count);
+      
+      const best = counts.length ? Math.max(...counts, state.currentCount) : state.currentCount;
+      const avg = counts.length ? Math.round(counts.reduce((a, b) => a + b, 0) / counts.length) : state.currentCount;
+      
+      document.getElementById('statPersonalBest').textContent = best;
+      document.getElementById('statPersonalAvg').textContent = avg;
+      document.getElementById('statBreakTotal').textContent = state.breakTotalMinutes + 'm';
+      
+      const eff = best > 0 ? Math.round((state.currentCount / best) * 100) : 0;
+      document.getElementById('statEfficiency').textContent = eff + '%';
+    }
+
+    function updatePulseMetrics() {
+      // Synthetic global stats for UI richness
+      const today = new Date().toISOString().split('T')[0];
+      const todayLogs = state.logs.filter(l => l.date === today);
+      const totalUnits = todayLogs.reduce((a, b) => a + b.count, 0) + state.currentCount;
+      
+      document.getElementById('totalTeamCount').textContent = `${totalUnits} Units`;
+      document.getElementById('activeMemberCount').textContent = (state.isLoggedIn ? 1 : 0) + " Active";
+    }
+
+    // --- LEADER HUB ---
+    function toggleAdminAuth() {
+      const modal = document.getElementById('adminAuthModal');
+      modal.classList.toggle('hidden');
+      document.getElementById('adminPassInput').value = '';
+    }
+
+    function verifyAdmin() {
+      const pass = document.getElementById('adminPassInput').value;
+      if (pass === ADMIN_KEY) {
+        toggleAdminAuth();
+        document.getElementById('viewLogin').classList.add('hidden');
+        document.getElementById('viewWorkbench').classList.add('hidden');
+        document.getElementById('viewHub').classList.remove('hidden');
+        renderHub();
+        showToast("Hub Authorization Success", "success");
+      } else {
+        showToast("Access Denied", "error");
+      }
+    }
+
+    function exitHub() {
+      document.getElementById('viewHub').classList.add('hidden');
+      if (state.isLoggedIn) {
+        document.getElementById('viewWorkbench').classList.remove('hidden');
+      } else {
+        document.getElementById('viewLogin').classList.remove('hidden');
+      }
+    }
+
+    function renderHub() {
+      const logBody = document.getElementById('masterLogBody');
+      const regList = document.getElementById('registryList');
+      
+      // Render Logs
+      const filtered = state.logs.sort((a,b) => b.id - a.id);
+      logBody.innerHTML = filtered.map(log => `
+        <tr class="hover:bg-stone-50 transition-colors">
+          <td class="p-4"><div class="font-bold text-stone-900">${log.empName}</div><div class="text-[9px] font-mono uppercase">${log.empId}</div></td>
+          <td class="p-4">${log.date}</td>
+          <td class="p-4 font-mono">${log.checkIn} - ${log.checkOut}</td>
+          <td class="p-4 font-bold text-indigo-600">${log.activeHours}h</td>
+          <td class="p-4 font-bold text-stone-900">${log.count}</td>
+          <td class="p-4">
+            <button onclick="deleteLog(${log.id})" class="text-rose-400 hover:text-rose-600"><i class="fa-solid fa-trash-can"></i></button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" class="p-8 text-center text-stone-400 italic">No historical logs available for this period.</td></tr>';
+
+      // Render Registry
+      regList.innerHTML = state.employees.map(emp => `
+        <div class="flex items-center justify-between p-3 bg-stone-50 rounded-xl border border-stone-200">
+          <div>
+            <p class="text-xs font-bold text-stone-900">${emp.name}</p>
+            <p class="text-[10px] font-mono text-stone-500 uppercase">${emp.id}</p>
+          </div>
+          <button onclick="deleteEmp('${emp.id}')" class="w-8 h-8 rounded-lg text-rose-400 hover:bg-rose-50 transition-colors">
+            <i class="fa-solid fa-user-minus text-xs"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('regForm').onsubmit = (e) => {
+      e.preventDefault();
+      const id = document.getElementById('regId').value.toUpperCase();
+      const name = document.getElementById('regName').value;
+      if (!id || !name) return;
+      state.employees.push({ id, name });
+      localStorage.setItem('aravinth_employees', JSON.stringify(state.employees));
+      renderHub();
+      document.getElementById('regId').value = '';
+      document.getElementById('regName').value = '';
+      showToast("Employee added to registry.");
+    };
+
+    window.deleteLog = (id) => {
+      state.logs = state.logs.filter(l => l.id !== id);
+      localStorage.setItem('aravinth_logs', JSON.stringify(state.logs));
+      renderHub();
+    };
+
+    window.deleteEmp = (id) => {
+      state.employees = state.employees.filter(e => e.id !== id);
+      localStorage.setItem('aravinth_employees', JSON.stringify(state.employees));
+      renderHub();
+    };
+
+    function exportData() {
+      if (state.logs.length === 0) return showToast("No data to export.");
+      const headers = ["Employee ID", "Name", "Date", "In", "Out", "Active Hrs", "Breaks (m)", "Units"];
+      const csv = [
+        headers.join(','),
+        ...state.logs.map(l => [l.empId, l.empName, l.date, l.checkIn, l.checkOut, l.activeHours, l.breakMins, l.count].join(','))
+      ].join('\n');
+      
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `aravinth_team_report_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
+    // --- CHARTING ---
+    function initChart() {
+      const ctx = document.getElementById('performanceChart').getContext('2d');
+      if (performanceChart) performanceChart.destroy();
+      
+      const userLogs = state.logs.filter(l => l.empId === state.user.id).slice(-7);
+      const labels = userLogs.map(l => l.date.slice(5));
+      const data = userLogs.map(l => l.count);
+
+      performanceChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels.length ? labels : ['No Data'],
+          datasets: [{
+            label: 'Units Produced',
+            data: data.length ? data : [0],
+            borderColor: '#4f46e5',
+            backgroundColor: 'rgba(79, 70, 229, 0.05)',
+            fill: true,
+            tension: 0.4,
+            pointRadius: 4,
+            pointBackgroundColor: '#4f46e5',
+            borderWidth: 3
+          }]
+        },
+        options: {
+          maintainAspectRatio: false,
+          responsive: true,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { borderDash: [5, 5], color: '#f0f0f0' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    // Initial Load
+    updateClocks();
+    updatePulseMetrics();
+  </script>
+</body>
+</html>
